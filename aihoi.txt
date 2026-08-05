@@ -1,0 +1,172 @@
+-- Khởi tạo Menu Giao diện Orion Lib
+local OrionLib = loadstring(game:HttpGet(('https://githubusercontent.com')))()
+local Window = OrionLib:MakeWindow({Name = "Menu VIP v3: Survivor Skills & Fix Lag", HidePremium = false, SaveConfig = false})
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local LocalPlayer = Players.LocalPlayer
+
+-- ==========================================
+-- TAB 1: TẤT CẢ SKILL VIP CHO SURVIVOR (MỚI)
+-- ==========================================
+local SurvTab = Window:MakeTab({Name = "Phe Survivor", Icon = "rbxassetid://4483345998"})
+
+-- Hàm tìm Killer ẩn danh thông minh
+local function GetKiller()
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and p.Character and (p.Character:FindFirstChild("Knife") or p.Character:FindFirstChild("Weapon") or p.Name:lower():match("killer")) then
+            return p.Character
+        end
+    end
+    return nil
+end
+
+-- 1. Tự động kích hoạt Kỹ năng phòng thủ/Cứu mạng (Auto Skill Dodge)
+_G.AutoSkillSurv = false
+SurvTab:AddToggle({
+    Name = "Tự Động Tung Skill Khi Killer Áp Sát",
+    Default = false,
+    Callback = function(Value)
+        _G.AutoSkillSurv = Value
+        task.spawn(function()
+            while _G.AutoSkillSurv do
+                local killerChar = GetKiller()
+                local myHRP = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                
+                if killerChar and killerChar:FindFirstChild("HumanoidRootPart") and myHRP then
+                    -- Tính khoảng cách giữa bạn và Killer
+                    local distance = (myHRP.Position - killerChar.HumanoidRootPart.Position).Magnitude
+                    
+                    -- Nếu Killer đến quá gần (khoảng cách dưới 8 studs - tầm vung dao)
+                    if distance <= 8 then
+                        -- Tự động bẻ góc nhìn quay ngoắt lại đối diện Killer để tung chiêu chuẩn xác
+                        local killerPos = Vector3.new(killerChar.HumanoidRootPart.Position.X, myHRP.Position.Y, killerChar.HumanoidRootPart.Position.Z)
+                        myHRP.CFrame = CFrame.lookAt(myHRP.Position, killerPos)
+                        
+                        -- Tự động lôi kỹ năng/vũ khí hộ thân (như gậy, bình xịt, skill choáng) ra kích hoạt
+                        local skillTool = LocalPlayer.Backpack:FindFirstChildOfClass("Tool") or LocalPlayer.Character:FindFirstChildOfClass("Tool")
+                        if skillTool then
+                            LocalPlayer.Character.Humanoid:EquipTool(skillTool)
+                            skillTool:Activate() -- Bấm dùng skill ngay lập tức
+                        end
+                    end
+                end
+                task.wait(0.05) -- Quét liên tục 50ms để không trượt nhịp dao của Killer
+            end
+        end)
+    end
+})
+
+-- 2. Tính năng Vô hạn chạy tốc độ cao
+_G.InfSprint = false
+SurvTab:AddToggle({
+    Name = "Vô hạn Chạy Tốc Độ Cao",
+    Default = false,
+    Callback = function(Value)
+        _G.InfSprint = Value
+        task.spawn(function()
+            while _G.InfSprint do
+                local char = LocalPlayer.Character
+                if char and char:FindFirstChildOfClass("Humanoid") then
+                    char:FindFirstChildOfClass("Humanoid").WalkSpeed = 35
+                end
+                task.wait(0.1)
+            end
+        end)
+    end
+})
+
+-- 3. Tính năng Two Time (Móc sau lưng đâm Killer)
+SurvTab:AddButton({
+    Name = "Two Time: Ra sau lưng đâm Killer",
+    Callback = function()
+        local killerChar = GetKiller()
+        local myHRP = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if killerChar and killerChar:FindFirstChild("HumanoidRootPart") and myHRP then
+            myHRP.CFrame = killerChar.HumanoidRootPart.CFrame * CFrame.new(0, 0, 3)
+            local tool = LocalPlayer.Backpack:FindFirstChildOfClass("Tool") or LocalPlayer.Character:FindFirstChildOfClass("Tool")
+            if tool then
+                LocalPlayer.Character.Humanoid:EquipTool(tool)
+                tool:Activate()
+            end
+        end
+    end
+})
+
+-- ==========================================
+-- TAB 2: TÍNH NĂNG CHO KILLER
+-- ==========================================
+local KillTab = Window:MakeTab({Name = "Phe Killer", Icon = "rbxassetid://4483345998"})
+
+local function GetClosestSurvivor()
+    local myHRP = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    if not myHRP then return nil end
+    local closestTarget = nil
+    local shortestDistance = math.huge
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") and p.Character:FindFirstChildOfClass("Humanoid") then
+            if p.Character:FindFirstChildOfClass("Humanoid").Health > 0 then
+                local dist = (myHRP.Position - p.Character.HumanoidRootPart.Position).Magnitude
+                if dist < shortestDistance then
+                    shortestDistance = dist
+                    closestTarget = p.Character
+                end
+            end
+        end
+    end
+    return closestTarget
+end
+
+_G.SkillAimbot = false
+KillTab:AddToggle({
+    Name = "Tự Động Khóa Mục Tiêu Trúng Skill (Aimbot)",
+    Default = false,
+    Callback = function(Value)
+        _G.SkillAimbot = Value
+        task.spawn(function()
+            while _G.SkillAimbot do
+                local target = GetClosestSurvivor()
+                local myHRP = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                if target and myHRP then
+                    local targetPosition = Vector3.new(target.HumanoidRootPart.Position.X, myHRP.Position.Y, target.HumanoidRootPart.Position.Z)
+                    myHRP.CFrame = CFrame.lookAt(myHRP.Position, targetPosition)
+                    local skillTool = LocalPlayer.Character:FindFirstChildOfClass("Tool")
+                    if skillTool then skillTool:Activate() end
+                end
+                task.wait(0.05)
+            end
+        end)
+    end
+})
+
+-- ==========================================
+-- TAB 3: FIX LAG TĂNG FPS ĐIỆN THOẠI
+-- ==========================================
+local LagTab = Window:MakeTab({Name = "Tối Ưu & Fix Lag", Icon = "rbxassetid://4483345998"})
+
+LagTab:AddButton({
+    Name = "Kích Hoạt Siêu Fix Lag (Tăng FPS Mobile)",
+    Callback = function()
+        Lighting.GlobalShadows = false
+        Lighting.FogEnd = 9e9
+        for _, effect in ipairs(Lighting:GetChildren()) do
+            if effect:IsA("BlurEffect") or effect:IsA("SunRaysEffect") or effect:IsA("BloomEffect") or effect:IsA("DepthOfFieldEffect") then
+                effect.Enabled = false
+            end
+        end
+        for _, obj in ipairs(workspace:GetDescendants()) do
+            if obj:IsA("BasePart") and not obj:IsA("MeshPart") then
+                obj.Material = Enum.Material.SmoothPlastic
+                obj.Reflectance = 0
+            elseif obj:IsA("Texture") or obj:IsA("Decal") then
+                obj:Destroy()
+            elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") then
+                obj.Enabled = false
+            end
+        end
+        OrionLib:MakeNotification({Name = "Hệ thống", Content = "Đã dọn dẹp đồ họa thành công!", Time = 4})
+    end
+})
+
+OrionLib:Init()
